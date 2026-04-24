@@ -18,8 +18,9 @@ https://expo.dev/accounts/adityaops/projects/lms-app/builds/c7d3d747-8d47-4ffa-9
 
 ## 0.2 ---- Demo Video -----
 
-<video src="assets/demo.mov" width="100%" controls></video>
- please check assets folder and download it, if video is showing in this readme file.
+<video src="https://github.com/adityas-ops/lms-app/raw/main/assets/demo.mov" width="100%" controls></video>
+
+*If the video does not play in your browser (some browsers do not support .mov files), please [download it here](https://github.com/adityas-ops/lms-app/raw/main/assets/demo.mov).*
 
 ---
 
