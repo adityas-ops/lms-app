@@ -1,98 +1,170 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { LegendList } from "@legendapp/list";
+import { useCourseStore } from "@/store/courseStore";
+import { useAuthStore } from "@/store/authStore";
+import { CourseCard } from "@/components/CourseCard";
+import { Course } from "@/services/courses";
+import { useToast } from "@/components/Toast";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function CoursesScreen() {
+  const user = useAuthStore((s) => s.user);
+  const courses = useCourseStore((s) => s.courses);
+  const loading = useCourseStore((s) => s.loading);
+  const refreshing = useCourseStore((s) => s.refreshing);
+  const error = useCourseStore((s) => s.error);
+  const load = useCourseStore((s) => s.load);
+  const toggleBookmark = useCourseStore((s) => s.toggleBookmark);
+  const bookmarks = useCourseStore((s) => s.bookmarks);
+  const toast = useToast();
 
-export default function HomeScreen() {
+  const [query, setQuery] = useState("");
+
+  const handleToggleBookmark = useCallback(
+    async (course: Course) => {
+      const wasBookmarked = Boolean(bookmarks[course.id]);
+      await toggleBookmark(course);
+      if (wasBookmarked) {
+        toast.info(`Removed "${course.title}" from bookmarks`);
+      } else {
+        toast.success(`Saved "${course.title}" to bookmarks`);
+      }
+    },
+    [bookmarks, toggleBookmark, toast],
+  );
+
+  useEffect(() => {
+    if (courses.length === 0) {
+      load();
+    }
+  }, [courses.length, load]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return courses;
+    return courses.filter(
+      (c) =>
+        c.title.toLowerCase().includes(q) ||
+        c.description.toLowerCase().includes(q) ||
+        c.category.toLowerCase().includes(q) ||
+        c.instructor.name.toLowerCase().includes(q),
+    );
+  }, [courses, query]);
+
+  const handleRefresh = useCallback(async () => {
+    await load({ refresh: true });
+    const latestError = useCourseStore.getState().error;
+    if (latestError) toast.error(latestError);
+  }, [load, toast]);
+
+  const renderItem = useCallback(
+    ({ item }: { item: Course }) => (
+      <CourseCard
+        course={item}
+        bookmarked={Boolean(bookmarks[item.id])}
+        onToggleBookmark={handleToggleBookmark}
+      />
+    ),
+    [bookmarks, handleToggleBookmark],
+  );
+
+  const keyExtractor = useCallback((item: Course) => item.id, []);
+
+  const greeting = user?.username ? `Hi, ${user.username} 👋` : "Welcome 👋";
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <SafeAreaView className="flex-1 bg-ink-50" edges={["top"]}>
+      <View className="px-5 pb-3 pt-2">
+        <Text className="font-inter text-sm text-ink-500">{greeting}</Text>
+        <Text className="mt-1 font-display-bold text-2xl text-ink-900">
+          Explore courses
+        </Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+        <View className="mt-4 flex-row items-center rounded-2xl border border-ink-200 bg-white px-4">
+          <Ionicons name="search" size={18} color="#64748B" />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search courses, instructors..."
+            placeholderTextColor="#94A3B8"
+            className="ml-2 flex-1 py-3 font-inter text-sm text-ink-900"
+            returnKeyType="search"
+          />
+          {query.length > 0 && (
+            <Pressable onPress={() => setQuery("")} hitSlop={10}>
+              <Ionicons name="close-circle" size={18} color="#94A3B8" />
+            </Pressable>
+          )}
+        </View>
+      </View>
+
+      {loading && courses.length === 0 ? (
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator size="large" color="#4F46E5" />
+          <Text className="mt-3 font-inter text-sm text-ink-500">
+            Loading courses...
+          </Text>
+        </View>
+      ) : error && courses.length === 0 ? (
+        <View className="flex-1 items-center justify-center px-8">
+          <View className="h-16 w-16 items-center justify-center rounded-full bg-red-50">
+            <Ionicons name="cloud-offline-outline" size={28} color="#EF4444" />
+          </View>
+          <Text className="mt-4 text-center font-display text-base text-ink-900">
+            Couldn&apos;t load courses
+          </Text>
+          <Text className="mt-2 text-center font-inter text-sm text-ink-500">
+            {error}
+          </Text>
+          <Pressable
+            onPress={() => load()}
+            className="mt-6 rounded-2xl bg-primary-600 px-6 py-3 active:bg-primary-700"
+          >
+            <Text className="font-inter-semibold text-sm text-white">
+              Try again
+            </Text>
+          </Pressable>
+        </View>
+      ) : (
+        <LegendList
+          data={filtered}
+          extraData={bookmarks}
+          renderItem={renderItem}
+          keyExtractor={keyExtractor}
+          estimatedItemSize={280}
+          recycleItems
+          contentContainerStyle={{ paddingTop: 8, paddingBottom: 24 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#4F46E5"
+              colors={["#4F46E5"]}
+            />
+          }
+          ListEmptyComponent={
+            <View className="mt-20 items-center px-8">
+              <Ionicons name="search-outline" size={48} color="#94A3B8" />
+              <Text className="mt-3 font-display text-base text-ink-900">
+                No courses found
+              </Text>
+              <Text className="mt-1 text-center font-inter text-sm text-ink-500">
+                Try adjusting your search terms.
+              </Text>
+            </View>
+          }
+        />
+      )}
+    </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
-});
